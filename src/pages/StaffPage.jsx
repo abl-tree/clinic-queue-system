@@ -1,12 +1,12 @@
 import { useState, useEffect, Fragment } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useQueue } from '../context/QueueContext'
-import { doc, getDoc, onSnapshot } from 'firebase/firestore'
+import { doc, getDoc, onSnapshot, collection, getDocs, query, orderBy } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import SearchSelect from '../components/SearchSelect'
 
 export default function StaffPage() {
-  const { doctors, queues, addPatient, removePatient, clearQueue, clearAllQueues, getPatientProfile, addDoctor, savePatientProfile } = useQueue()
+  const { doctors, queues, addPatient, removePatient, clearQueue, clearAllQueues, addDoctor, savePatientProfile } = useQueue()
   const navigate = useNavigate()
 
   const Breadcrumb = ({ items }) => (
@@ -23,7 +23,8 @@ export default function StaffPage() {
   const [formData, setFormData] = useState({ hrn: '', name: '', contact: '', reason: 'Consultation' })
   const [patientFound, setPatientFound] = useState(false)
   const [fetchedProfile, setFetchedProfile] = useState(null)
-  const [loadingProfile, setLoadingProfile] = useState(false)
+  const [patientOptions, setPatientOptions] = useState([])
+  const [loadingPatients, setLoadingPatients] = useState(true)
   const [addingDoctor, setAddingDoctor] = useState(false)
   const [newDoctorName, setNewDoctorName] = useState('')
   const [newDoctorSpecialty, setNewDoctorSpecialty] = useState('Internal Medicine')
@@ -32,6 +33,23 @@ export default function StaffPage() {
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(null)
   const [toast, setToast] = useState(null)
   const [nextQueueNumber, setNextQueueNumber] = useState(null)
+
+  useEffect(() => {
+    const fetchPatients = async () => {
+      try {
+        const patientsRef = collection(db, 'patients')
+        const q = query(patientsRef, orderBy('name'))
+        const snapshot = await getDocs(q)
+        const patients = snapshot.docs.map(doc => ({ hrn: doc.id, ...doc.data() }))
+        setPatientOptions(patients)
+      } catch (err) {
+        console.error('Error fetching patients:', err)
+      } finally {
+        setLoadingPatients(false)
+      }
+    }
+    fetchPatients()
+  }, [])
 
   const todayKey = () => new Date().toISOString().split('T')[0]
 
@@ -64,28 +82,27 @@ export default function StaffPage() {
     return str.trim().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
   }
 
-  const handleHrnBlur = async () => {
-    const hrn = formData.hrn.trim()
-    if (!hrn) return
-    
-    setLoadingProfile(true)
-    const profile = await getPatientProfile(hrn)
-    if (profile) {
-      setFormData(prev => ({ 
-        ...prev, 
-        contact: profile.contact || '',
-        name: profile.name || ''
-      }))
-      setFetchedProfile(profile)
-      setPatientFound(true)
-      if (profile.lastDoctorId) {
-        setSelectedDoctor(profile.lastDoctorId)
-      }
-    } else {
-      setFetchedProfile(null)
+  const handlePatientSelect = (hrn) => {
+    if (!hrn) {
+      setFormData(prev => ({ ...prev, hrn: '', name: '', contact: '' }))
       setPatientFound(false)
+      setFetchedProfile(null)
+      return
     }
-    setLoadingProfile(false)
+    const patient = patientOptions.find(p => p.hrn === hrn)
+    if (patient) {
+      setFormData(prev => ({
+        ...prev,
+        hrn: patient.hrn,
+        name: patient.name || '',
+        contact: patient.contact || ''
+      }))
+      setFetchedProfile(patient)
+      setPatientFound(true)
+      if (patient.lastDoctorId) {
+        setSelectedDoctor(patient.lastDoctorId)
+      }
+    }
   }
 
   const handleNameBlur = async () => {
@@ -161,20 +178,21 @@ export default function StaffPage() {
           )}
           <form onSubmit={handleSubmit} className="patient-form">
             <div className="hrn-field">
-              <input
-                type="text"
-                placeholder="HRN (Patient ID) *"
+              <SearchSelect
+                options={patientOptions}
                 value={formData.hrn}
-                onChange={(e) => {
-                  setFormData({...formData, hrn: e.target.value})
-                  if (e.target.value.trim() === '') setPatientFound(false)
-                }}
-                onBlur={handleHrnBlur}
-                required
-                autoFocus
+                onChange={handlePatientSelect}
+                onClear={() => handlePatientSelect('')}
+                placeholder="Search patient by HRN or name"
+                labelKey="name"
+                valueKey="hrn"
+                searchKeys={['hrn', 'name']}
+                optionTitle={(p) => `${p.hrn} - ${p.name || 'Unknown'}`}
+                noResultsText="No patients match"
+                disabled={loadingPatients}
+                allowFreeText
               />
-              {loadingProfile && <span className="loading-spinner" />}
-              {patientFound && <span className="patient-found-badge">Patient found ✓</span>}
+              {loadingPatients && <span className="loading-spinner" />}
             </div>
             <input
               type="text"

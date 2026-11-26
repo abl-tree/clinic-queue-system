@@ -11,6 +11,7 @@ export default function SearchSelect({
   valueKey = 'id',
   optionTitle,
   noResultsText = 'No matches',
+  allowFreeText = false,
 }) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
@@ -28,7 +29,7 @@ export default function SearchSelect({
 
   const selected = options.find(o => o[valueKey] === value)
   const selectedLabel = selected ? getLabel(selected) : ''
-  const displayValue = open ? search : (value ? selectedLabel : '')
+  const displayValue = open ? search : (value ? (selectedLabel || value) : '')
   const query = search.trim().toLowerCase()
 
   const filtered = query
@@ -73,6 +74,12 @@ export default function SearchSelect({
       if (filtered.length > 0) {
         e.preventDefault()
         choose(filtered[effectiveIndex])
+      } else if (allowFreeText && search.trim()) {
+        e.preventDefault()
+        onChange(search.trim())
+        setSearch('')
+        setOpen(false)
+        if (inputRef.current) inputRef.current.blur()
       }
     } else if (e.key === 'Escape') {
       setOpen(false)
@@ -86,12 +93,6 @@ export default function SearchSelect({
     <div
       className="search-select-wrap"
       ref={wrapRef}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) {
-          setOpen(false)
-          setSearch('')
-        }
-      }}
     >
       <div className="search-select-input">
         <input
@@ -128,7 +129,14 @@ export default function SearchSelect({
                 <span className="opt-label">{label}</span>
               </div>
             )
-          }) : (
+          }) : allowFreeText && search.trim() ? (
+            <div
+              className="search-select-option free-text-option"
+              onMouseDown={(e) => { e.preventDefault(); onChange(search.trim()); setSearch(''); setOpen(false); }}
+            >
+              <span className="opt-label">Create new with HRN: {search.trim()}</span>
+            </div>
+          ) : (
             <div className="search-select-empty">{noResultsText}</div>
           )}
         </div>
