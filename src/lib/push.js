@@ -4,7 +4,7 @@ import {
 } from 'firebase/messaging'
 import { messaging } from './firebase'
 import {
-  doc, setDoc, serverTimestamp
+  doc, setDoc, deleteDoc, serverTimestamp
 } from 'firebase/firestore'
 import { db } from './firebase'
 
@@ -30,10 +30,26 @@ export async function registerPush(identifier, role) {
       return null
     }
 
+  try {
+    const registration = await navigator.serviceWorker.ready
+
+    const permission = await Notification.requestPermission()
+    if (permission !== 'granted') {
+      console.warn('Notification permission not granted')
+      return null
+    }
+
     const token = await getToken(messaging, {
       vapidKey: VAPID_KEY,
       serviceWorkerRegistration: registration
     })
+
+    const previous = localStorage.getItem('pushHrn')
+    if (previous && previous !== identifier) {
+      try {
+        await deleteDoc(doc(db, 'fcmTokens', previous, 'devices', token))
+      } catch {}
+    }
 
     if (token) {
       await setDoc(doc(db, 'fcmTokens', identifier, 'devices', token), {
@@ -42,6 +58,7 @@ export async function registerPush(identifier, role) {
         identifier,
         updatedAt: serverTimestamp()
       })
+      localStorage.setItem('pushHrn', identifier)
     }
 
     return token
