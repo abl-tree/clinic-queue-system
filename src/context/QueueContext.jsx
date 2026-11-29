@@ -382,13 +382,27 @@ export function QueueProvider({ children }) {
         startedAt: serverTimestamp()
       })
 
-      const doctor = doctors.find(d => d.id === doctorId)
-      await sendNotification(
-        nextPatient.hrn,
-        doctor ? `Clinic Queue - Dr. ${doctor.name}` : 'Clinic Queue',
-        `It's your turn! Dr. ${doctor ? doctor.name : 'your doctor'} is now seeing you.`,
-        { doctorId, type: 'serving' }
-      )
+       const doctor = doctors.find(d => d.id === doctorId)
+       await sendNotification(
+         nextPatient.hrn,
+         doctor ? `Clinic Queue - Dr. ${doctor.name}` : 'Clinic Queue',
+         `It's your turn! Dr. ${doctor ? doctor.name : 'your doctor'} is now seeing you.`,
+         { doctorId, type: 'serving' }
+       )
+
+       // Notify the next waiting patient that they are next in line
+       const nextWaitingSnap = await getDocs(query(queueRef, where('status', '==', 'waiting'), where('date', '==', todayKey()), orderBy('position'), orderBy('createdAt')))
+       if (!nextWaitingSnap.empty) {
+         const nextWaiting = { id: nextWaitingSnap.docs[0].id, ...nextWaitingSnap.docs[0].data() }
+         if (nextWaiting.hrn) {
+           await sendNotification(
+             nextWaiting.hrn,
+             doctor ? `Clinic Queue - Dr. ${doctor.name}` : 'Clinic Queue',
+             `You are next in line. Please be ready.`,
+             { doctorId, type: 'next' }
+           )
+         }
+       }
 
     } catch (err) {
       console.error('Error serving next:', err)
