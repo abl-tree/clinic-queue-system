@@ -98,6 +98,43 @@ export function subscribeActive(cb) {
   return () => activeListeners.delete(cb)
 }
 
+let audioCtx = null
+function getAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+  }
+  return audioCtx
+}
+
+export function ringBell() {
+  try {
+    const ctx = getAudioCtx()
+    if (ctx.state === 'suspended') ctx.resume()
+    const now = ctx.currentTime
+
+    // Doorbell "ding-dong": two decaying notes, first higher then lower
+    const play = (freq, delay, gainVol) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(freq, now + delay)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      gain.gain.setValueAtTime(0, now + delay)
+      gain.gain.linearRampToValueAtTime(gainVol, now + delay + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.7)
+      osc.start(now + delay)
+      osc.stop(now + delay + 0.8)
+    }
+
+    play(784, 0, 0.18)   // G5 "ding"
+    play(659, 0.18, 0.18) // E5 "dong"
+
+    // Soft echo of the dong
+    play(659, 0.45, 0.09)
+  } catch {}
+}
+
 if (typeof window !== 'undefined') {
   // Browsers block speech synthesis until a user gesture. The first interaction
   // resumes the synth and flushes queued announcements so they aren't lost.

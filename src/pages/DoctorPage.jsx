@@ -1,7 +1,7 @@
 import { useQueue } from '../context/QueueContext'
 import { Link } from 'react-router-dom'
 import { db } from '../lib/firebase'
-import { speakText, subscribeActive } from '../lib/speech'
+import { speakText, subscribeActive, ringBell } from '../lib/speech'
 import { collection, addDoc } from 'firebase/firestore'
 import { useState, useEffect, useRef, Fragment } from 'react'
 import SoundPrompt from '../components/SoundPrompt'
@@ -83,6 +83,7 @@ export default function DoctorPage({ doctorId } = {}) {
   useEffect(() => {
     if (currentServing && isVisibleRef.current) {
       const msg = `You're serving ${currentServing.name || 'Patient'}.`
+      ringBell()
       speakText(msg)
     }
   }, [currentServing?.id, currentDoctorId])
@@ -146,6 +147,7 @@ export default function DoctorPage({ doctorId } = {}) {
                 setRecallCooldown(5)
                 const msg = `${currentServing?.name || 'patient'}.`
                 try { await addDoc(collection(db, 'announcements'), { text: msg, createdAt: Date.now() }) } catch {}
+                ringBell()
                 speakText(msg)
               }}
               className="btn btn-primary btn-sm"

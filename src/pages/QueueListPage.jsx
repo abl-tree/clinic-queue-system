@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, Fragment } from 'react'
 import { useQueue } from '../context/QueueContext'
 import { Link, useLocation } from 'react-router-dom'
 import { db } from '../lib/firebase'
-import { speakText, subscribeActive } from '../lib/speech'
+import { speakText, subscribeActive, ringBell } from '../lib/speech'
 import { collection, onSnapshot } from 'firebase/firestore'
 import SoundPrompt from '../components/SoundPrompt'
 import LoadingSpinner from '../components/LoadingSpinner'
@@ -82,6 +82,7 @@ export default function QueueListPage() {
             const createdAt = data.createdAt || 0
             if (createdAt > lastSeenRef.current) {
               lastSeenRef.current = createdAt
+              ringBell()
               speakText(data.text)
               // Flash the serving patient name when recalled
               const curServing = Object.values(servingRef.current)
@@ -106,7 +107,7 @@ export default function QueueListPage() {
   }, [])
 
   const prevServingRef = useRef({})
-  const initialRef = useRef(true)
+  const announcedServingRef = useRef(new Set())
   const [filterDoctor, setFilterDoctor] = useState('all')
   const allPatients = []
   const servingPatients = []
@@ -168,35 +169,38 @@ export default function QueueListPage() {
 
   useEffect(() => {
     const prev = prevServingRef.current || {}
-    // Skip announcing on initial mount to avoid speaking current serving state
-    if (initialRef.current) {
-      initialRef.current = false
-      const next = {}
-      Object.keys(serving).forEach((doctorId) => { next[doctorId] = serving[doctorId]?.id })
-      prevServingRef.current = next
-      return
-    }
     const next = {}
     Object.keys(serving).forEach((doctorId) => {
       next[doctorId] = serving[doctorId]?.id
-       if (prev[doctorId] !== next[doctorId]) {
-        const s = serving[doctorId]
-        const doc = doctors.find(d => d.id === doctorId)
-        const q = (queues[doctorId] || []).filter(p => p.id !== s?.id).sort((a,b) => (a.queueNumber||0)-(b.queueNumber||0))
-        const nxt = q[0]
-        const msg = `${doc ? doc.name : 'Doctor'} now serving ${s?.name || 'patient'}. Next: ${nxt ? (nxt.name || 'patient') : 'none'}.`
-        speakText(msg)
-        // Flash the newly served patient in the now-serving list
-        if (next[doctorId]) {
-          setServedFlash(f => ({ ...f, [next[doctorId]]: true }))
-          setTimeout(() => {
-            setServedFlash(f => { const n = { ...f }; delete n[next[doctorId]]; return n })
-          }, 1500)
-        }
+    })
+    // Wait for queues to load so "Next:" is correct
+    if (loading) {
+      prevServingRef.current = next
+      return
+    }
+    Object.keys(serving).forEach((doctorId) => {
+      const s = serving[doctorId]
+      const key = `${doctorId}:${next[doctorId]}`
+      const alreadyAnnounced = announcedServingRef.current.has(key)
+      const changed = prev[doctorId] !== undefined && prev[doctorId] !== next[doctorId]
+      if (!s?.id || (alreadyAnnounced && !changed)) return
+      announcedServingRef.current.add(key)
+      const doc = doctors.find(d => d.id === doctorId)
+      const q = (queues[doctorId] || []).filter(p => p.id !== s?.id).sort((a,b) => (a.queueNumber||0)-(b.queueNumber||0))
+      const nxt = q[0]
+      const msg = `${doc ? doc.name : 'Doctor'} now serving ${s?.name || 'patient'}. Next: ${nxt ? (nxt.name || 'patient') : 'none'}.`
+      ringBell()
+      speakText(msg)
+      // Flash the newly served patient in the now-serving list
+      if (next[doctorId]) {
+        setServedFlash(f => ({ ...f, [next[doctorId]]: true }))
+        setTimeout(() => {
+          setServedFlash(f => { const n = { ...f }; delete n[next[doctorId]]; return n })
+        }, 1500)
       }
     })
     prevServingRef.current = next
-  }, [serving, queues, doctors])
+  }, [serving, queues, doctors, loading])
 
   if (loading) {
     return <LoadingSpinner message="Loading..." />
