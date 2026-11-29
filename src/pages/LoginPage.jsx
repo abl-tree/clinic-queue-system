@@ -170,17 +170,6 @@ export default function LoginPage({ onLogin }) {
               </div>
               {role === 'doctor' && <span className="checkmark">✓</span>}
             </div>
-            <div 
-              className={`role-option ${role === 'patient' ? 'selected' : ''}`}
-              onDoubleClick={() => handleRoleSelect('patient')}
-            >
-              <div className="role-content">
-                <span className="role-icon">🧑‍🦱</span>
-                <span className="role-label">Patient</span>
-                <span className="role-desc">Check queue status</span>
-              </div>
-              {role === 'patient' && <span className="checkmark">✓</span>}
-            </div>
           </div>
         </form>
 

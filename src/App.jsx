@@ -97,14 +97,24 @@ function AppRoutes() {
         </div>
         {user ? (
           <div className="user-info">
-            <a href="/queue" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer', marginRight: 16 }}>📋 Queue Window</a>
-            <span style={{ marginLeft: 16 }}>{user.role === 'doctor' ? 'Dr. View' : user.role === 'staff' ? 'Staff Station' : 'Patient View'}</span>
+            <a href="/queue" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <button className="btn btn-ghost btn-sm">📋 Queue Window</button>
+            </a>
+            <Link to="/patient" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <button className="btn btn-ghost btn-sm">Patient Page</button>
+            </Link>
+            <span style={{ padding: '4px 10px', borderRadius: 6, background: '#e2e8f0', fontSize: 12, fontWeight: 600, marginRight: 8 }}>{user.role === 'doctor' ? 'AS DOCTOR' : user.role === 'staff' ? 'AS STAFF' : 'Patient View'}</span>
             <button onClick={logout} className="btn btn-ghost btn-sm">Logout</button>
           </div>
         ) : (
-          <a href="/queue" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <button className="btn btn-ghost btn-sm">Queue Window</button>
-          </a>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            <a href="/queue" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <button className="btn btn-ghost btn-sm">Queue Window</button>
+            </a>
+            <Link to="/patient" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <button className="btn btn-ghost btn-sm">Patient Page</button>
+            </Link>
+          </div>
         )}
       </header>
       <main className="main-content">
@@ -127,7 +137,7 @@ function AppRoutes() {
               : user ? <Navigate to="/" replace />
                 : <AdminLogin onLogin={login} />
           } />
-          {user && user.role === 'patient' && <Route path="/patient" element={<PatientPage />} />}
+          <Route path="/patient" element={<PatientPage />} />
           {!user ? (
             <Route path="*" element={<Navigate to="/login" replace />} />
           ) : (
