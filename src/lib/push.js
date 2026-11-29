@@ -22,9 +22,7 @@ export async function registerPush(identifier, role) {
   }
 
   try {
-    await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
-      scope: '/'
-    })
+    const registration = await navigator.serviceWorker.ready
 
     const permission = await Notification.requestPermission()
     if (permission !== 'granted') {
@@ -34,7 +32,7 @@ export async function registerPush(identifier, role) {
 
     const token = await getToken(messaging, {
       vapidKey: VAPID_KEY,
-      serviceWorkerRegistration: await navigator.serviceWorker.ready
+      serviceWorkerRegistration: registration
     })
 
     if (token) {

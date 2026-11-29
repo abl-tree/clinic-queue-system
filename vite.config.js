@@ -8,6 +8,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons.svg'],
+      workbox: {
+        importScripts: ['/firebase-messaging-sw.js'],
+      },
       manifest: {
         name: 'Clinic Queue System',
         short_name: 'Queue System',
