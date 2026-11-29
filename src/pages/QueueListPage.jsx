@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, Fragment } from 'react'
 import { useQueue } from '../context/QueueContext'
 import { Link, useLocation } from 'react-router-dom'
 import { db } from '../lib/firebase'
-import { speakText } from '../lib/speech'
+import { speakText, subscribeActive } from '../lib/speech'
 import { collection, onSnapshot } from 'firebase/firestore'
 import SoundPrompt from '../components/SoundPrompt'
 import LoadingSpinner from '../components/LoadingSpinner'
@@ -59,7 +59,12 @@ export default function QueueListPage() {
   const unsubRef = useRef(null)
   const [recallFlash, setRecallFlash] = useState({})
   const [servedFlash, setServedFlash] = useState({})
+  const [soundActive, setSoundActive] = useState(false)
   const servingRef = useRef({})
+
+  useEffect(() => {
+    return subscribeActive(setSoundActive)
+  }, [])
   servingRef.current = serving
 
   // Track page visibility - only listen for announcements when visible
@@ -204,7 +209,7 @@ export default function QueueListPage() {
         <div className="col now-serving">
 <div className="serving-section">
             <div className="serving-badge">NOW SERVING</div>
-            <button className="sound-toggle" onClick={() => { speakText('Sound enabled'); localStorage.setItem('clinic-sound-enabled-date', new Date().toDateString()) }} aria-label="Enable sound announcements">🔊</button>
+            <button className="sound-toggle" onClick={() => { speakText('Sound enabled'); localStorage.setItem('clinic-sound-enabled-date', new Date().toDateString()) }} aria-label="Enable sound announcements">🔊{soundActive && <span className={`sound-active-badge${soundActive ? ' pulse' : ''}`} aria-hidden="true" />}</button>
             <SoundPrompt />
             {servingPatients.length === 0 ? (
               <p className="empty">No patients being served.</p>

@@ -1,6 +1,22 @@
 const queue = []
 let speaking = false
+let active = false
 let watchdog = null
+let unlocked = false
+const listeners = new Set()
+const activeListeners = new Set()
+
+function setSpeaking(next) {
+  if (speaking === next) return
+  speaking = next
+  for (const cb of listeners) cb(speaking)
+}
+
+function setActive() {
+  if (active) return
+  active = true
+  for (const cb of activeListeners) cb(true)
+}
 
 function clearWatchdog() {
   if (watchdog) {
@@ -9,13 +25,13 @@ function clearWatchdog() {
   }
 }
 
-function speakNext() {
+async function speakNext() {
   clearWatchdog()
   if (queue.length === 0) {
-    speaking = false
+    setSpeaking(false)
     return
   }
-  speaking = true
+  setSpeaking(true)
   const text = queue.shift()
   const synth = window.speechSynthesis
   const utterance = new SpeechSynthesisUtterance(text)
@@ -28,7 +44,7 @@ function speakNext() {
     if (finished) return
     finished = true
     clearWatchdog()
-    speaking = false
+    setSpeaking(false)
     speakNext()
   }
 
@@ -43,16 +59,49 @@ function speakNext() {
   watchdog = setTimeout(done, estimatedMs)
 
   try {
-    // Android Chrome can leave the synth in a paused state; resume() unsticks it.
-    synth.resume()
+    // resume() returns a Promise on modern browsers; await it so speak()
+    // runs only after the synth is fully unblocked by the user gesture.
+    await synth.resume()
     synth.speak(utterance)
   } catch {
     done()
   }
 }
 
+function unlock() {
+  if (unlocked) return
+  const synth = window.speechSynthesis
+  try {
+    synth.resume()
+  } catch {}
+  unlocked = true
+  setActive()
+}
+
 export function speakText(text) {
   if (!text || !('speechSynthesis' in window)) return
+  if (!unlocked) unlock()
+  setActive()
   queue.push(text)
   if (!speaking) speakNext()
+}
+
+export function subscribeSpeaking(cb) {
+  listeners.add(cb)
+  cb(speaking)
+  return () => listeners.delete(cb)
+}
+
+export function subscribeActive(cb) {
+  activeListeners.add(cb)
+  cb(active)
+  return () => activeListeners.delete(cb)
+}
+
+if (typeof window !== 'undefined') {
+  // Browsers block speech synthesis until a user gesture. The first interaction
+  // resumes the synth and flushes queued announcements so they aren't lost.
+  for (const event of ['pointerdown', 'keydown', 'click']) {
+    window.addEventListener(event, unlock, { once: true, passive: true })
+  }
 }

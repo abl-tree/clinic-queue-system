@@ -1,7 +1,7 @@
 import { useQueue } from '../context/QueueContext'
 import { Link } from 'react-router-dom'
 import { db } from '../lib/firebase'
-import { speakText } from '../lib/speech'
+import { speakText, subscribeActive } from '../lib/speech'
 import { collection, addDoc } from 'firebase/firestore'
 import { useState, useEffect, useRef, Fragment } from 'react'
 import SoundPrompt from '../components/SoundPrompt'
@@ -38,8 +38,13 @@ export default function DoctorPage({ doctorId } = {}) {
   const [recallCooldown, setRecallCooldown] = useState(0)
   const [skipLoading, setSkipLoading] = useState(false)
   const [doneLoading, setDoneLoading] = useState(false)
+  const [soundActive, setSoundActive] = useState(false)
   const recallCooldownRef = useRef(0)
   const isVisibleRef = useRef(true)
+
+  useEffect(() => {
+    return subscribeActive(setSoundActive)
+  }, [])
 
   // Cooldown timer
   useEffect(() => {
@@ -100,7 +105,7 @@ export default function DoctorPage({ doctorId } = {}) {
       {currentServing && (
         <section className="serving-window">
           <div className="serving-badge">NOW SERVING</div>
-          <button className="sound-toggle" onClick={() => { speakText('Sound enabled'); localStorage.setItem('clinic-sound-enabled-date', new Date().toDateString()) }} aria-label="Enable sound announcements">🔊</button>
+          <button className="sound-toggle" onClick={() => { speakText('Sound enabled'); localStorage.setItem('clinic-sound-enabled-date', new Date().toDateString()) }} aria-label="Enable sound announcements">🔊{soundActive && <span className={`sound-active-badge${soundActive ? ' pulse' : ''}`} aria-hidden="true" />}</button>
           <SoundPrompt />
           <div className="serving-patient-info">
             <span className="patient-number">#{currentServing.queueNumber || '—'}</span>
