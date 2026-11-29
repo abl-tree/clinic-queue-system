@@ -13,7 +13,18 @@ export const doctors = []
 
 const todayKey = () => new Date().toISOString().split('T')[0]
 
-const sendNotification = async () => {}
+const sendNotification = async (hrn, title, body, data = {}) => {
+  if (!hrn) return
+  try {
+    await fetch('/api/notify-patient', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hrn, title, body, data })
+    })
+  } catch (err) {
+    console.error('notify-patient failed', err)
+  }
+}
 
 export function QueueProvider({ children }) {
   const [doctors, setDoctors] = useState([])

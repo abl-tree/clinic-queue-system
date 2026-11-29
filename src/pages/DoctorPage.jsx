@@ -149,6 +149,13 @@ export default function DoctorPage({ doctorId } = {}) {
                 try { await addDoc(collection(db, 'announcements'), { text: msg, createdAt: Date.now() }) } catch {}
                 ringBell()
                 speakText(msg)
+                if (currentServing?.hrn) {
+                  fetch('/api/notify-patient', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ hrn: currentServing.hrn, title: 'You are being recalled', body: `Queue #${currentServing.queueNumber || ''} - please proceed` })
+                  }).catch(() => {})
+                }
               }}
               className="btn btn-primary btn-sm"
               disabled={recallCooldown > 0}
