@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, Link } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, NavLink } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { QueueProvider } from './context/QueueContext'
 import LoginPage from './pages/LoginPage'
@@ -93,27 +93,30 @@ function AppRoutes() {
     <div className="app">
       <header className="top-bar">
         <div className="logo">
-          <Link to="/" style={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}>🏥 {import.meta.env.VITE_APP_NAME || 'Clinic Queue'}</Link>
+          <NavLink to="/" style={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}>🏥 {import.meta.env.VITE_APP_NAME || 'Clinic Queue'}</NavLink>
         </div>
         {user ? (
           <div className="user-info">
-            <a href="/queue" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <NavLink to="/queue" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }} className={({ isActive }) => isActive ? 'nav-active' : ''}>
               <button className="btn btn-ghost btn-sm">📋 Queue Window</button>
-            </a>
-            <Link to="/patient" style={{ textDecoration: 'none', color: 'inherit' }}>
-              <button className="btn btn-ghost btn-sm">Patient Page</button>
-            </Link>
+            </NavLink>
+            <NavLink to="/patient" style={{ textDecoration: 'none', color: 'inherit' }} className={({ isActive }) => isActive ? 'nav-active' : ''}>
+              <button className="btn btn-ghost btn-sm">Find HRN</button>
+            </NavLink>
             <span style={{ padding: '4px 10px', borderRadius: 6, background: '#e2e8f0', fontSize: 12, fontWeight: 600, marginRight: 8 }}>{user.role === 'doctor' ? 'AS DOCTOR' : user.role === 'staff' ? 'AS STAFF' : 'Patient View'}</span>
-            <button onClick={logout} className="btn btn-ghost btn-sm">Logout</button>
+            <button onClick={logout} className="btn btn-ghost btn-sm" title="Logout"><i className="fa fa-sign-out" aria-hidden="true" /></button>
           </div>
         ) : (
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <a href="/queue" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
-              <button className="btn btn-ghost btn-sm">Queue Window</button>
-            </a>
-            <Link to="/patient" style={{ textDecoration: 'none', color: 'inherit' }}>
-              <button className="btn btn-ghost btn-sm">Patient Page</button>
-            </Link>
+            <NavLink to="/queue" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }} className={({ isActive }) => isActive ? 'nav-active' : ''}>
+              <button className="btn btn-ghost btn-sm">📋 Queue Window</button>
+            </NavLink>
+            <NavLink to="/patient" style={{ textDecoration: 'none', color: 'inherit' }} className={({ isActive }) => isActive ? 'nav-active' : ''}>
+              <button className="btn btn-ghost btn-sm">Find HRN</button>
+            </NavLink>
+            <NavLink to="/login" style={{ textDecoration: 'none', color: 'inherit' }} className={({ isActive }) => isActive ? 'nav-active' : ''}>
+              <button className="btn btn-ghost btn-sm" title="Login">Login</button>
+            </NavLink>
           </div>
         )}
       </header>

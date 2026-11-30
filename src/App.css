@@ -78,6 +78,20 @@ input, textarea, select, .patient-name, .patient-name-minimal, .patient-doctor, 
   white-space: nowrap;
   cursor: pointer;
 }
+.nav-active {
+  position: relative;
+  display: inline-block;
+}
+.nav-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 3px;
+  background: var(--primary);
+  border-radius: 2px;
+}
 .user-info { 
   display: flex; 
   align-items: center; 
