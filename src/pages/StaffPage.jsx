@@ -1,12 +1,12 @@
 import { useState, useEffect, Fragment } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useQueue } from '../context/QueueContext'
-import { doc, getDoc, onSnapshot } from 'firebase/firestore'
+import { doc, getDoc, onSnapshot, collection, getDocs, query, orderBy, limit } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import SearchSelect from '../components/SearchSelect'
 
 export default function StaffPage() {
-  const { doctors, queues, addPatient, removePatient, clearQueue, clearAllQueues, getPatientProfile, addDoctor, savePatientProfile } = useQueue()
+  const { doctors, queues, addPatient, removePatient, clearQueue, clearAllQueues, addDoctor, savePatientProfile } = useQueue()
   const navigate = useNavigate()
 
   const Breadcrumb = ({ items }) => (
@@ -21,17 +21,36 @@ export default function StaffPage() {
   )
   const [selectedDoctor, setSelectedDoctor] = useState('')
   const [formData, setFormData] = useState({ hrn: '', name: '', contact: '', reason: 'Consultation' })
-  const [patientFound, setPatientFound] = useState(false)
-  const [fetchedProfile, setFetchedProfile] = useState(null)
-  const [loadingProfile, setLoadingProfile] = useState(false)
+  const [patientOptions, setPatientOptions] = useState([])
+  const [loadingPatients, setLoadingPatients] = useState(true)
   const [addingDoctor, setAddingDoctor] = useState(false)
   const [newDoctorName, setNewDoctorName] = useState('')
   const [newDoctorSpecialty, setNewDoctorSpecialty] = useState('Internal Medicine')
   const [showClearConfirm, setShowClearConfirm] = useState(false)
   const [doctorToClear, setDoctorToClear] = useState(null)
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(null)
+  const [showAddPatientModal, setShowAddPatientModal] = useState(false)
+  const [newPatientData, setNewPatientData] = useState({ hrn: '', name: '', contact: '' })
+  const [creatingPatient, setCreatingPatient] = useState(false)
   const [toast, setToast] = useState(null)
   const [nextQueueNumber, setNextQueueNumber] = useState(null)
+
+  useEffect(() => {
+    const fetchPatients = async () => {
+      try {
+        const patientsRef = collection(db, 'patients')
+        const q = query(patientsRef, orderBy('name'), limit(10))
+        const snapshot = await getDocs(q)
+        const patients = snapshot.docs.map(doc => ({ hrn: doc.id, ...doc.data() }))
+        setPatientOptions(patients)
+      } catch (err) {
+        console.error('Error fetching patients:', err)
+      } finally {
+        setLoadingPatients(false)
+      }
+    }
+    fetchPatients()
+  }, [])
 
   const todayKey = () => new Date().toISOString().split('T')[0]
 
@@ -64,41 +83,51 @@ export default function StaffPage() {
     return str.trim().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
   }
 
-  const handleHrnBlur = async () => {
-    const hrn = formData.hrn.trim()
-    if (!hrn) return
-    
-    setLoadingProfile(true)
-    const profile = await getPatientProfile(hrn)
-    if (profile) {
-      setFormData(prev => ({ 
-        ...prev, 
-        contact: profile.contact || '',
-        name: profile.name || ''
+  const handlePatientSelect = (hrn) => {
+    if (!hrn) {
+      setFormData(prev => ({ ...prev, hrn: '', name: '', contact: '' }))
+      return
+    }
+    const patient = patientOptions.find(p => p.hrn === hrn)
+    if (patient) {
+      setFormData(prev => ({
+        ...prev,
+        hrn: patient.hrn,
+        name: patient.name || '',
+        contact: patient.contact || ''
       }))
-      setFetchedProfile(profile)
-      setPatientFound(true)
-      if (profile.lastDoctorId) {
-        setSelectedDoctor(profile.lastDoctorId)
+      if (patient.lastDoctorId) {
+        setSelectedDoctor(patient.lastDoctorId)
       }
     } else {
-      setFetchedProfile(null)
-      setPatientFound(false)
+      setFormData(prev => ({ ...prev, hrn: hrn.toUpperCase() }))
     }
-    setLoadingProfile(false)
   }
 
-  const handleNameBlur = async () => {
-    if (!patientFound || !fetchedProfile) return
-    const newName = capitalize(formData.name)
-    const oldName = fetchedProfile.name || ''
-    if (newName.trim() && newName !== oldName) {
-      try {
-        await savePatientProfile(formData.hrn.trim(), { name: newName })
-        setFetchedProfile(prev => prev ? { ...prev, name: newName } : null)
-      } catch (err) {
-        console.error('Error updating patient name:', err)
-      }
+  const handleAddNewPatient = (hrn) => {
+    setNewPatientData({ hrn: hrn || '', name: '', contact: '' })
+    setShowAddPatientModal(true)
+  }
+
+  const handleCreatePatient = async (e) => {
+    e.preventDefault()
+    const hrn = newPatientData.hrn.trim().toUpperCase()
+    const name = capitalize(newPatientData.name)
+    const contact = capitalize(newPatientData.contact)
+    if (!hrn || !name) return
+    setCreatingPatient(true)
+    try {
+      await savePatientProfile(hrn, { name, contact, ...(selectedDoctor ? { lastDoctorId: selectedDoctor } : {}) })
+      const newProfile = { hrn, name, contact }
+      setPatientOptions(prev => [...prev, newProfile].sort((a, b) => (a.name || '').localeCompare(b.name || '')))
+      setFormData(prev => ({ ...prev, hrn, name, contact }))
+      setShowAddPatientModal(false)
+      setNewPatientData({ hrn: '', name: '', contact: '' })
+      showToast('Patient created')
+    } catch {
+      showToast('Failed to create patient')
+    } finally {
+      setCreatingPatient(false)
     }
   }
 
@@ -117,7 +146,6 @@ export default function StaffPage() {
     const count = snap.exists() ? (snap.data().count || 0) : 0
     setNextQueueNumber(count + 1)
     setFormData({ hrn: '', name: '', contact: '', reason: 'Consultation' })
-    setPatientFound(false)
   }
 
   const handleAddDoctor = async (e) => {
@@ -161,30 +189,23 @@ export default function StaffPage() {
           )}
           <form onSubmit={handleSubmit} className="patient-form">
             <div className="hrn-field">
-              <input
-                type="text"
-                placeholder="HRN (Patient ID) *"
+              <SearchSelect
+                options={patientOptions}
                 value={formData.hrn}
-                onChange={(e) => {
-                  setFormData({...formData, hrn: e.target.value})
-                  if (e.target.value.trim() === '') setPatientFound(false)
-                }}
-                onBlur={handleHrnBlur}
-                required
-                autoFocus
+                onChange={handlePatientSelect}
+                onClear={() => handlePatientSelect('')}
+                placeholder="Search patient by HRN or name"
+                labelKey="name"
+                valueKey="hrn"
+                searchKeys={['hrn', 'name']}
+                optionTitle={(p) => `${p.hrn} - ${p.name || 'Unknown'}`}
+                noResultsText="No patients match"
+                disabled={loadingPatients}
+                allowFreeText
+                onAddNew={handleAddNewPatient}
               />
-              {loadingProfile && <span className="loading-spinner" />}
-              {patientFound && <span className="patient-found-badge">Patient found ✓</span>}
+              {loadingPatients && <span className="loading-spinner" />}
             </div>
-            <input
-              type="text"
-              placeholder="Patient Name *"
-              value={formData.name}
-              onChange={(e) => setFormData({...formData, name: e.target.value})}
-              onBlur={handleNameBlur}
-              autoCapitalize="words"
-              required
-            />
             <div className="form-field">
               <label>Doctor</label>
               <div className="doctor-field-row">
@@ -342,6 +363,49 @@ export default function StaffPage() {
           </div>
         </section>
       </div>
+      {showAddPatientModal && (
+        <div className="modal-overlay" onClick={() => !creatingPatient && setShowAddPatientModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 420, width: '90vw' }}>
+            <div className="modal-header">
+              <h3>Add New Patient</h3>
+              <button className="btn-close" onClick={() => setShowAddPatientModal(false)}>×</button>
+            </div>
+            <div className="modal-body">
+              <form onSubmit={handleCreatePatient} className="patient-form">
+                <input
+                  type="text"
+                  placeholder="HRN *"
+                  value={newPatientData.hrn}
+                  onChange={(e) => setNewPatientData({ ...newPatientData, hrn: e.target.value })}
+                  autoFocus
+                  required
+                />
+                <input
+                  type="text"
+                  placeholder="Patient Name *"
+                  value={newPatientData.name}
+                  onChange={(e) => setNewPatientData({ ...newPatientData, name: e.target.value })}
+                  autoCapitalize="words"
+                  required
+                />
+                <input
+                  type="text"
+                  placeholder="Contact Number"
+                  value={newPatientData.contact}
+                  onChange={(e) => setNewPatientData({ ...newPatientData, contact: e.target.value })}
+                  autoCapitalize="words"
+                />
+              </form>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-ghost" onClick={() => setShowAddPatientModal(false)}>Cancel</button>
+              <button type="button" className="btn btn-primary" onClick={handleCreatePatient} disabled={creatingPatient}>
+                {creatingPatient ? 'Creating...' : 'Create Patient'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {addingDoctor && (
         <div className="modal-overlay">
           <div className="modal">

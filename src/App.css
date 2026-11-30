@@ -78,6 +78,20 @@ input, textarea, select, .patient-name, .patient-name-minimal, .patient-doctor, 
   white-space: nowrap;
   cursor: pointer;
 }
+.nav-active {
+  position: relative;
+  display: inline-block;
+}
+.nav-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 3px;
+  background: var(--primary);
+  border-radius: 2px;
+}
 .user-info { 
   display: flex; 
   align-items: center; 
@@ -247,6 +261,7 @@ select { cursor: pointer; appearance: none; background-image: url("data:image/sv
 
 .hrn-field { position: relative; display: flex; align-items: center; gap: 10px; }
 .hrn-field input { flex: 1; }
+.hrn-field .search-select-wrap { flex: 1; width: 100%; }
 
 .loading-spinner {
   width: 20px; height: 20px; 
