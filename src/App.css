@@ -207,8 +207,6 @@ input, textarea, select, .patient-name, .patient-name-minimal, .patient-doctor, 
 .search-select-option.selected.highlighted .opt-label,
 .search-select-option.selected:hover .opt-label { color: var(--primary-hover); }
 .search-select-empty { padding: 12px 14px; font-size: 13px; color: var(--text-muted); }
-.search-select-option.free-text-option { background: rgba(16, 185, 129, 0.1); font-weight: 600; color: #047857; }
-.search-select-option.free-text-option:hover { background: rgba(16, 185, 129, 0.2); }
 
 .form-section { margin-bottom: 14px; }
 .form-section-title { 

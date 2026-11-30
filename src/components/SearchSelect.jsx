@@ -12,6 +12,7 @@ export default function SearchSelect({
   optionTitle,
   noResultsText = 'No matches',
   allowFreeText = false,
+  onAddNew,
 }) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
@@ -37,6 +38,8 @@ export default function SearchSelect({
         keys.some(k => String(o[k] ?? '').toLowerCase().includes(query)))
     : options
   const effectiveIndex = activeIndex === -1 ? 0 : activeIndex
+  const addNewIndex = filtered.length
+  const totalOptions = filtered.length + (allowFreeText ? 1 : 0)
 
   useEffect(() => {
     const handler = (e) => {
@@ -62,24 +65,32 @@ export default function SearchSelect({
     if (inputRef.current) inputRef.current.blur()
   }
 
+  const handleFreeText = () => {
+    if (onAddNew) {
+      onAddNew('')
+    } else {
+      onChange(search.trim())
+    }
+    setSearch('')
+    setOpen(false)
+    if (inputRef.current) inputRef.current.blur()
+  }
+
   const handleKeyDown = (e) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setOpen(true)
-      setActiveIndex(Math.min(effectiveIndex + 1, filtered.length - 1))
+      setActiveIndex(Math.min(effectiveIndex + 1, totalOptions - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActiveIndex(Math.max(effectiveIndex - 1, 0))
     } else if (e.key === 'Enter') {
-      if (filtered.length > 0) {
+      if (effectiveIndex === addNewIndex && allowFreeText) {
+        e.preventDefault()
+        handleFreeText()
+      } else if (filtered.length > 0) {
         e.preventDefault()
         choose(filtered[effectiveIndex])
-      } else if (allowFreeText && search.trim()) {
-        e.preventDefault()
-        onChange(search.trim())
-        setSearch('')
-        setOpen(false)
-        if (inputRef.current) inputRef.current.blur()
       }
     } else if (e.key === 'Escape') {
       setOpen(false)
@@ -105,12 +116,12 @@ export default function SearchSelect({
           onKeyDown={handleKeyDown}
           autoComplete="off"
         />
-        {onClear && value && (
+        {onClear && (value || search) && (
           <button
             type="button"
             className="btn btn-ghost btn-sm search-select-clear"
             title="Clear"
-            onClick={() => { onChange(''); onClear() }}
+            onClick={() => { onChange(''); onClear(); setSearch('') }}
           >×</button>
         )}
       </div>
@@ -129,15 +140,18 @@ export default function SearchSelect({
                 <span className="opt-label">{label}</span>
               </div>
             )
-          }) : allowFreeText && search.trim() ? (
-            <div
-              className="search-select-option free-text-option"
-              onMouseDown={(e) => { e.preventDefault(); onChange(search.trim()); setSearch(''); setOpen(false); }}
-            >
-              <span className="opt-label">Create new with HRN: {search.trim()}</span>
-            </div>
-          ) : (
+          }) : !allowFreeText ? (
             <div className="search-select-empty">{noResultsText}</div>
+          ) : null}
+          {allowFreeText && (
+            <div
+              ref={effectiveIndex === addNewIndex ? activeOptionRef : null}
+              className={`search-select-option free-text-option${effectiveIndex === addNewIndex ? ' highlighted' : ''}`}
+              onMouseEnter={() => setActiveIndex(addNewIndex)}
+              onMouseDown={(e) => { e.preventDefault(); handleFreeText() }}
+            >
+              <span className="opt-label">+ Add new patient</span>
+            </div>
           )}
         </div>
       )}
